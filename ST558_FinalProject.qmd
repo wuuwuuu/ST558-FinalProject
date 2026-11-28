@@ -20,9 +20,9 @@ head(nfl_data)
 library(dplyr)
 library(tidyr)
 #Since the goal is to predict the number of air yards lets do some EDA to fix na values
-nfl_data <- nfl_data |> mutate(air_yards = replace_na(air_yards,0))
+nfl_data <- nfl_data |> mutate(air_yards = replace_na(air_yards,0)) |> drop_na(yardline_100)
 
-head(nfl_data)
+nfl_data
 ```
 
 ### Split the Data for Test and Train
@@ -48,7 +48,7 @@ dim(nfl_test)
 
 ```{r}
 
-nfl_data_5_fold <- vfold_cv(nfl_data, 5)
+nfl_data_5_fold <- vfold_cv(nfl_train, 5)
 
 nfl_data_5_fold
 ```
@@ -61,7 +61,7 @@ nfl_data_5_fold
 library(tidymodels)
 library(rpart.plot)
 
-recipe_1 <- recipe(air_yards ~ qb_dropback + shotgun + posteam + yardline_100, data = nfl_data) |> step_rm(all_numeric_predictors())
+recipe_1 <- recipe(air_yards ~ qb_dropback + shotgun + posteam + yardline_100, data = nfl_data)
 
 recipe_1
 
@@ -94,7 +94,7 @@ final_tree <- fit(tree_final_wf, nfl_train)
 ```{r}
 library(ranger)
 library(vip)
-rf_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = 500) |>
+rf_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = 100) |>
   set_engine("ranger", importance = "impurity") |>
   set_mode("regression")
 
@@ -110,4 +110,34 @@ rf_res <-rf_wf |>
 best_rf <- select_best(rf_res, metric = "rmse")
 rf_final_wf <- finalize_workflow(rf_wf, best_rf)
 final_rf <- fit(rf_final_wf, nfl_train)
+```
+
+### Fit Models
+
+```{r}
+
+fit_regression <- last_fit(tree_final_wf, nfl_split, metrics = metric_set(rmse, mae))
+
+fit_rf <- last_fit(rf_final_wf, nfl_split, metrics = metric_set(rmse, mae))
+
+```
+
+### Collect metrics and select the best model
+
+```{r}
+
+test_results <- bind_rows(
+  collect_metrics(fit_regression) |> mutate(model = "Regression Tree"),
+  collect_metrics(fit_rf) |> mutate(model = "Random Forest"))
+
+test_results |> select(model, .metric, .estimate) |> 
+  pivot_wider(names_from = .metric, values_from = .estimate) |> arrange(rmse, mae)
+```
+
+### Save the Best Model 
+
+```{r}
+final_model <- fit(rf_final_wf, data =nfl_data)
+
+saveRDS(final_model, "final_model.rds")
 ```
