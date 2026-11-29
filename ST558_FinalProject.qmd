@@ -4,7 +4,13 @@ format: html
 editor: visual
 ---
 
+### About the Data
+
+The data consist of play by play data where each play is a row in the table. Some of the columns/variables include play type, yards to go, yards gained, down, pass location, and run location.
+
 ### Read in Data File
+
+- Lets first read in the smaller rds file of the csv as the regular csv is too large
 
 ```{r}
 library(readr)
@@ -16,6 +22,8 @@ head(nfl_data)
 
 ### EDA
 
+- Do some simple data cleaning by dropping some NA and replacing the NA air yards with 0
+
 ```{r}
 library(dplyr)
 library(tidyr)
@@ -26,6 +34,8 @@ nfl_data
 ```
 
 ### Split the Data for Test and Train
+
+- Now lets split the data for testing and training with a 70% split for training and 30% for testing
 
 ```{r}
 
@@ -46,6 +56,8 @@ dim(nfl_test)
 
 ### 5 Fold CV
 
+- Lets split the data for 5 fold cross validation
+
 ```{r}
 
 nfl_data_5_fold <- vfold_cv(nfl_train, 5)
@@ -53,9 +65,19 @@ nfl_data_5_fold <- vfold_cv(nfl_train, 5)
 nfl_data_5_fold
 ```
 
-### Create the Models
+#### Choosing the Metric
+
+- RMSE and MAE were chosen for the metrics (mainly RMSE) as it is best used for continuous numeric variables such as the air yards that is being predicted. Also RMSE penalizes outliers more heavily which can help not predict rare deep throws as these are penalized more.
+
+### Creating the Models
 
 #### Regression Tree
+
+- Create the regression tree model with 4 features to predict the amount of air yards
+
+- use tuning for tree depth and cost complexity
+
+- A regression tree is a tree based method of modeling/predicting continuous numeric variables. It works by splitting the predictor space into regions (hyper parameter) and usually works by taking a summary of each region which would be a mean in this case. It uses a binary splitting algorithm (greedy algorithm) to fit to the data and uses squared error loss based on splitting the data around that point. The goal is to minimize this in every region and take a cumulative result.
 
 ```{r}
 library(tidymodels)
@@ -90,6 +112,8 @@ final_tree <- fit(tree_final_wf, nfl_train)
 ```
 
 #### Random Forest
+
+- Random Forest is another tree based method but instead of a single tree it uses multiple making it an ensemble model. It makes multiple trees from bagging method or treating the sample as the population and taking samples of the sample and fitting a tree to each sample (with replacement). The results of each tree is then averaged for a final prediction. Unlike bagging, random forest has a hyper parameter for selecting a random subset of the predictors. If a strong predictor exists it will probably be used first for every split meaning each tree will be more correlated making results less variable than a basic tree.
 
 ```{r}
 library(ranger)
@@ -134,7 +158,7 @@ test_results |> select(model, .metric, .estimate) |>
   pivot_wider(names_from = .metric, values_from = .estimate) |> arrange(rmse, mae)
 ```
 
-### Save the Best Model 
+### Save the Best Model
 
 ```{r}
 final_model <- fit(rf_final_wf, data =nfl_data)
